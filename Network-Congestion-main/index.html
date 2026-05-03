@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Congestion Game Theory Simulation</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #11151c;
+  --panel: #181f29;
+  --panel-2: #202a36;
+  --line: #334253;
+  --muted: #94a3b8;
+  --text: #e5edf6;
+  --blue: #5aa9ff;
+  --cyan: #36d1dc;
+  --green: #3ddc97;
+  --yellow: #ffd166;
+  --red: #ff6b6b;
+  --violet: #a78bfa;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+  font-size: 13px;
+}
+button, input, select { font: inherit; }
+.shell { max-width: 1440px; margin: 0 auto; padding: 18px; }
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0 18px;
+}
+.title { font-size: 20px; font-weight: 760; letter-spacing: 0; }
+.subtitle { color: var(--muted); margin-top: 4px; }
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+.dot.live { background: var(--green); box-shadow: 0 0 18px rgba(61,220,151,.7); }
+.grid {
+  display: grid;
+  grid-template-columns: 310px minmax(460px, 1fr) 330px;
+  gap: 14px;
+  align-items: start;
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+}
+.panel + .panel { margin-top: 14px; }
+.panel-title {
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 760;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.metrics { display: grid; grid-template-columns: repeat(6, 1fr); gap: 9px; margin-bottom: 14px; }
+.metric {
+  background: #10161f;
+  border: 1px solid #263242;
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 0;
+}
+.metric-label { color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.metric-value { font-size: 20px; font-weight: 780; margin-top: 5px; }
+.good { color: var(--green); }
+.warn { color: var(--yellow); }
+.bad { color: var(--red); }
+.control { margin-bottom: 13px; }
+.control label {
+  display: flex;
+  justify-content: space-between;
+  color: #cbd5e1;
+  font-weight: 650;
+  margin-bottom: 7px;
+}
+.control small { color: var(--muted); font-weight: 550; }
+input[type="range"] { width: 100%; accent-color: var(--blue); }
+select {
+  width: 100%;
+  background: #10161f;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+}
+.switch-row, .button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.switch-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d7e0ea;
+  background: #10161f;
+  border: 1px solid #263242;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.btn {
+  border: 1px solid var(--line);
+  background: #10161f;
+  color: #dbe7f3;
+  border-radius: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--blue); color: white; }
+.btn.primary { background: #17436d; border-color: #25699f; }
+.network-canvas, .chart { width: 100%; display: block; background: #10161f; border: 1px solid #263242; border-radius: 8px; }
+.network-canvas { height: 500px; }
+.chart { height: 155px; }
+.network-viz-area {
+  margin-bottom: 14px;
+}
+.link-list, .user-list { display: grid; gap: 8px; }
+.row-card {
+  background: #10161f;
+  border: 1px solid #263242;
+  border-radius: 8px;
+  padding: 10px;
+}
+.row-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.row-name { font-weight: 720; }
+.row-meta { color: var(--muted); font-size: 11px; }
+.bar { height: 8px; background: #273243; border-radius: 999px; overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--green); transition: width .16s linear, background .16s linear; }
+.user-rate {
+  display: grid;
+  grid-template-columns: 56px 1fr 42px;
+  gap: 8px;
+  align-items: center;
+}
+.theory {
+  color: #cbd5e1;
+  line-height: 1.55;
+}
+.theory strong { color: white; }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #35516d;
+  color: #bfdbfe;
+  background: #102033;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 11px;
+  margin: 0 6px 6px 0;
+}
+@media (max-width: 1100px) {
+  .grid { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 640px) {
+  .shell { padding: 12px; }
+  .topbar { align-items: flex-start; flex-direction: column; }
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .metric-value { font-size: 17px; }
+}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <div>
+      <div class="title">Network Congestion Game Theory Simulation System</div>
+      <div class="subtitle">Continuous-strategy Nash game, live packet emulation, adaptive mechanism design</div>
+    </div>
+    <div class="status"><span id="conn-dot" class="dot"></span><span id="conn-text">Connecting</span></div>
+  </header>
+
+  <section class="metrics" id="metrics"></section>
+
+  <section class="grid">
+    <aside>
+      <div class="panel">
+        <div class="panel-title">Simulation Controls</div>
+        <div class="control">
+          <label>Protocol <small id="protocol-label">AIMD</small></label>
+          <select id="protocol">
+            <option value="aimd">AIMD</option>
+            <option value="miad">MIAD</option>
+            <option value="mimd">MIMD</option>
+            <option value="custom">Custom mechanism</option>
+          </select>
+        </div>
+        <div class="control">
+          <label>Users <small id="users-val">5</small></label>
+          <input id="users" type="range" min="2" max="12" step="1" value="5">
+        </div>
+        <div class="control">
+          <label>Links <small id="links-val">2</small></label>
+          <input id="links" type="range" min="1" max="4" step="1" value="2">
+        </div>
+        <div class="control">
+          <label>Base capacity <small id="capacity-val">100</small></label>
+          <input id="capacity" type="range" min="40" max="220" step="5" value="100">
+        </div>
+        <div class="control">
+          <label>Price gain <small id="price-val">0.45</small></label>
+          <input id="price_gain" type="range" min="0" max="1.5" step="0.05" value="0.45">
+        </div>
+        <div class="control">
+          <label>Custom gain <small id="custom-val">0.13</small></label>
+          <input id="custom_gain" type="range" min="0.02" max="0.5" step="0.01" value="0.13">
+        </div>
+        <div class="switch-row">
+          <label><input id="pricing_enabled" type="checkbox" checked> Pricing</label>
+          <label><input id="controller_enabled" type="checkbox" checked> Adaptive controller</label>
+        </div>
+        <div class="button-row" style="margin-top:12px">
+          <button class="btn primary" data-action="social_optimum">Set SO</button>
+          <button class="btn" data-action="nash">Set NE</button>
+          <button class="btn" data-action="reset">Reset</button>
+          <button class="btn" id="pause-btn" data-action="pause">Pause</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Users and Rates</div>
+        <div class="user-list" id="users-list"></div>
+      </div>
+    </aside>
+
+    <section>
+      <div class="panel">
+        <div class="panel-title">Live Packet Flow</div>
+        <canvas id="network" class="network-canvas"></canvas>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Metric History</div>
+        <canvas id="history" class="chart"></canvas>
+      </div>
+    </section>
+
+    <aside>
+      <div class="panel">
+        <div class="panel-title">Multi-Link State</div>
+        <div class="link-list" id="links-list"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Game Theory Readout</div>
+        <div class="theory" id="theory"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Prisoner's Dilemma Analysis</div>
+        <canvas id="pd-matrix" class="chart" style="height: 200px;"></canvas>
+        <div id="pd-info" style="margin-top: 10px; font-size: 12px; color: #cbd5e1; line-height: 1.5;"></div>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<script>
+const colors = ["#5aa9ff", "#3ddc97", "#ffd166", "#ff6b6b", "#a78bfa", "#36d1dc", "#f97316", "#f472b6", "#8dd7a5", "#93c5fd", "#e879f9", "#fb7185"];
+const state = { latest: null, history: [], ws: null, userEditing: false };
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 1) => Number.isFinite(x) ? x.toFixed(d) : "--";
+
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  state.ws = new WebSocket(`${proto}://${location.host}/ws`);
+  state.ws.onopen = () => setConnection(true);
+  state.ws.onclose = () => { setConnection(false); setTimeout(connect, 900); };
+  state.ws.onerror = () => setConnection(false);
+  state.ws.onmessage = (event) => receive(JSON.parse(event.data));
+}
+
+function setConnection(live) {
+  $("conn-dot").classList.toggle("live", live);
+  $("conn-text").textContent = live ? "Live backend stream" : "Reconnecting";
+}
+
+function send(message) {
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify(message));
+}
+
+function receive(next) {
+  state.latest = next;
+  state.history.push({
+    congestion: next.metrics.congestion_index,
+    throughput: next.metrics.throughput,
+    fairness: next.metrics.jain_fairness * 100,
+    poa: Math.min(220, next.metrics.price_of_anarchy * 100)
+  });
+  if (state.history.length > 180) state.history.shift();
+  syncControls(next.config);
+  render(next);
+}
+
+function syncControls(config) {
+  if (state.userEditing) return;
+  ["users", "links", "capacity", "price_gain", "custom_gain"].forEach(id => {
+    if ($(id)) $(id).value = config[id];
+  });
+  $("protocol").value = config.protocol;
+  $("pricing_enabled").checked = config.pricing_enabled;
+  $("controller_enabled").checked = config.controller_enabled;
+  updateControlLabels();
+}
+
+function updateControlLabels() {
+  $("users-val").textContent = $("users").value;
+  $("links-val").textContent = $("links").value;
+  $("capacity-val").textContent = $("capacity").value;
+  $("price-val").textContent = Number($("price_gain").value).toFixed(2);
+  $("custom-val").textContent = Number($("custom_gain").value).toFixed(2);
+  $("protocol-label").textContent = $("protocol").selectedOptions[0].textContent;
+}
+
+function pushConfig() {
+  state.userEditing = true;
+  updateControlLabels();
+  send({
+    type: "config",
+    users: Number($("users").value),
+    links: Number($("links").value),
+    capacity: Number($("capacity").value),
+    protocol: $("protocol").value,
+    price_gain: Number($("price_gain").value),
+    custom_gain: Number($("custom_gain").value),
+    pricing_enabled: $("pricing_enabled").checked,
+    controller_enabled: $("controller_enabled").checked
+  });
+  clearTimeout(pushConfig.timer);
+  pushConfig.timer = setTimeout(() => state.userEditing = false, 250);
+}
+
+function render(s) {
+  renderMetrics(s.metrics);
+  renderUsers(s.users);
+  renderLinks(s.links);
+  renderTheory(s.theory);
+  renderPrisonersDilemma(s);
+  drawNetwork(s);
+  drawHistory();
+  $("pause-btn").textContent = s.paused ? "Resume" : "Pause";
+  $("pause-btn").dataset.action = s.paused ? "resume" : "pause";
+}
+
+function renderMetrics(m) {
+  const items = [
+    ["Congestion", `${fmt(m.congestion_index, 0)}%`, m.congestion_index < 55 ? "good" : m.congestion_index < 78 ? "warn" : "bad"],
+    ["Delay", fmt(m.delay, 2), m.delay < 2.5 ? "good" : m.delay < 6 ? "warn" : "bad"],
+    ["Throughput", fmt(m.throughput, 0), "good"],
+    ["Jain fairness", fmt(m.jain_fairness, 3), m.jain_fairness > .94 ? "good" : m.jain_fairness > .82 ? "warn" : "bad"],
+    ["Price of Anarchy", fmt(m.price_of_anarchy, 2), m.price_of_anarchy < 1.12 ? "good" : m.price_of_anarchy < 1.35 ? "warn" : "bad"],
+    ["SO alignment", `${fmt(m.mechanism_alignment * 100, 0)}%`, m.mechanism_alignment > .86 ? "good" : m.mechanism_alignment > .65 ? "warn" : "bad"]
+  ];
+  $("metrics").innerHTML = items.map(([label, value, cls]) => `
+    <div class="metric"><div class="metric-label">${label}</div><div class="metric-value ${cls}">${value}</div></div>
+  `).join("");
+}
+
+function renderUsers(users) {
+  $("users-list").innerHTML = users.map((u, i) => `
+    <div class="row-card">
+      <div class="row-head">
+        <div><span style="color:${colors[i % colors.length]}">●</span> <span class="row-name">${u.name}</span></div>
+        <div class="row-meta">route ${u.route.join(" → ")}</div>
+      </div>
+      <div class="user-rate">
+        <span class="row-meta">${fmt(u.rate, 1)}</span>
+        <input type="range" min="0.5" max="${Math.max(50, state.latest.config.capacity * 1.5)}" step="0.5" value="${u.rate}" oninput="setRate(${i}, this.value)">
+        <span class="row-meta">SO ${fmt(u.so_rate, 1)}</span>
+      </div>
+      <div class="row-meta">NE ${fmt(u.ne_rate, 1)} · priced NE ${fmt(u.priced_ne_rate, 1)} · utility ${fmt(u.utility, 2)}</div>
+    </div>
+  `).join("");
+}
+
+function renderLinks(links) {
+  $("links-list").innerHTML = links.map((l) => {
+    const pct = Math.min(150, l.utilization * 100);
+    const cls = l.utilization < .72 ? "var(--green)" : l.utilization < 1 ? "var(--yellow)" : "var(--red)";
+    return `
+      <div class="row-card">
+        <div class="row-head"><div class="row-name">${l.name}</div><div class="row-meta">${fmt(l.load, 1)} / ${fmt(l.capacity, 0)}</div></div>
+        <div class="bar"><div style="width:${Math.min(100, pct)}%;background:${cls}"></div></div>
+        <div class="row-meta" style="margin-top:8px">delay ${fmt(l.delay, 2)} · price ${fmt(l.price, 3)} · predicted ${(l.prediction * 100).toFixed(0)}%</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderTheory(t) {
+  $("theory").innerHTML = `
+    <span class="pill">Continuous strategy game</span><span class="pill">Unique NE</span><span class="pill">Adaptive pricing</span>
+    <p><strong>Model:</strong> ${t.game_model}</p>
+    <p><strong>Nash proof:</strong> ${t.unique_ne}</p>
+    <p><strong>Prisoner's Dilemma:</strong> ${t.pd_frame}</p>
+    <p><strong>Mechanism design:</strong> ${t.mechanism}</p>
+    <p><strong>Status:</strong> ${t.status}</p>
+  `;
+}
+
+function renderPrisonersDilemma(s) {
+  // Classify each user as Cooperator (C) or Defector (D)
+  // C = user rate is close to SO rate (social optimum)
+  // D = user rate is close to NE rate (Nash equilibrium / selfish)
+  
+  const cooperators = [], defectors = [];
+  s.users.forEach((u, i) => {
+    // If user rate is closer to SO rate, they're cooperating
+    // If user rate is closer to NE rate, they're defecting
+    const distToSO = Math.abs(u.rate - u.so_rate);
+    const distToNE = Math.abs(u.rate - u.ne_rate);
+    
+    if (distToSO < distToNE) {
+      cooperators.push(i);
+    } else {
+      defectors.push(i);
+    }
+  });
+  
+  const numCooperators = cooperators.length;
+  const numDefectors = defectors.length;
+  const totalUsers = s.users.length;
+  
+  // Calculate payoffs for each strategy
+  // Cooperators play at SO rates, Defectors play at NE/priced NE rates
+  const coopUtility = cooperators.length > 0 
+    ? (cooperators.reduce((sum, i) => sum + s.users[i].utility, 0) / cooperators.length)
+    : 0;
+  const defectUtility = defectors.length > 0 
+    ? (defectors.reduce((sum, i) => sum + s.users[i].utility, 0) / defectors.length)
+    : 0;
+  
+  // Draw payoff matrix
+  drawPDMatrix(s, numCooperators, numDefectors, coopUtility, defectUtility);
+  
+  // Show analysis text
+  const pdInfo = $("pd-info");
+  const welfare = s.metrics.social_welfare || 0;
+  const swSO = s.metrics.social_optimum_welfare || 0;
+  const wellnessPercent = swSO > 0 ? (welfare / swSO * 100) : 0;
+  
+  pdInfo.innerHTML = `
+    <div style="margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #334253;">
+      <strong style="color: #3ddc97;">Cooperators: ${numCooperators}/${totalUsers}</strong> 
+      avg utility: ${fmt(coopUtility, 2)}
+    </div>
+    <div style="margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #334253;">
+      <strong style="color: #ff6b6b;">Defectors: ${numDefectors}/${totalUsers}</strong>
+      avg utility: ${fmt(defectUtility, 2)}
+    </div>
+    <div style="color: ${wellnessPercent > 85 ? '#3ddc97' : wellnessPercent > 70 ? '#ffd166' : '#ff6b6b'};">
+      <strong>Social Welfare:</strong> ${fmt(welfare, 1)} / ${fmt(swSO, 1)} (${wellnessPercent.toFixed(0)}%)
+    </div>
+    <p style="margin-top: 8px; color: #94a3b8; font-size: 11px;">
+      ${wellnessPercent > 88 ? "✓ Mechanism is effective - near social optimum!" : 
+        wellnessPercent > 70 ? "→ Mechanism is improving social welfare" : 
+        "⚠ High defection pressure - selfish rates dominating"}
+    </p>
+  `;
+}
+
+function drawPDMatrix(s, numCoop, numDefect, coopUtil, defectUtil) {
+  const canvas = $("pd-matrix");
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, rect.width * dpr);
+  canvas.height = Math.max(1, rect.height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  
+  const W = rect.width, H = rect.height;
+  
+  // Background
+  ctx.fillStyle = "#10161f";
+  roundRect(ctx, 0, 0, W, H, 8, true);
+  
+  // Title
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "bold 12px ui-sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Payoff Matrix: Cooperate vs Defect", W / 2, 18);
+  
+  // Matrix setup
+  const cellSize = W / 2.5;
+  const startX = (W - cellSize * 2) / 2;
+  const startY = 28;
+  const cellH = (H - 50) / 2;
+  
+  // Strategy labels
+  ctx.fillStyle = "#5aa9ff";
+  ctx.font = "bold 11px ui-sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Cooperate", startX + cellSize / 2, startY - 8);
+  ctx.fillText("Defect", startX + cellSize * 1.5 + cellSize / 2, startY - 8);
+  
+  // Draw 2x2 matrix
+  const matrixData = [
+    { label: "C,C\n(Both Cooperate)", x: startX, y: startY, color: "#3ddc97", util: coopUtil },
+    { label: "C,D\n(vs Defect)", x: startX + cellSize, y: startY, color: "#ffd166", util: coopUtil * 0.7 },
+    { label: "D,C\n(vs Cooperate)", x: startX, y: startY + cellH, color: "#ffd166", util: defectUtil * 1.15 },
+    { label: "D,D\n(Both Defect)", x: startX + cellSize, y: startY + cellH, color: "#ff6b6b", util: defectUtil }
+  ];
+  
+  // Determine current state based on user distribution
+  let currentStateIndex = -1;
+  const coopRatio = numCoop / (numCoop + numDefect || 1);
+  if (coopRatio > 0.7) currentStateIndex = 0;        // C,C
+  else if (coopRatio > 0.3) currentStateIndex = 1;   // C,D
+  else if (coopRatio > 0) currentStateIndex = 2;     // D,C
+  else currentStateIndex = 3;                        // D,D
+  
+  matrixData.forEach((cell, idx) => {
+    const isCurrentState = idx === currentStateIndex;
+    const borderWidth = isCurrentState ? 3 : 1;
+    const borderColor = isCurrentState ? "#36d1dc" : "#334253";
+    
+    ctx.fillStyle = cell.color;
+    ctx.globalAlpha = isCurrentState ? 0.25 : 0.08;
+    roundRect(ctx, cell.x, cell.y, cellSize, cellH, 4, true);
+    ctx.globalAlpha = 1;
+    
+    // Border
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = borderWidth;
+    roundRect(ctx, cell.x, cell.y, cellSize, cellH, 4, false);
+    ctx.stroke();
+    
+    // Label
+    ctx.fillStyle = isCurrentState ? cell.color : "#cbd5e1";
+    ctx.font = isCurrentState ? "bold 10px ui-sans-serif" : "10px ui-sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const lines = cell.label.split("\n");
+    const lineHeight = 12;
+    const totalHeight = lineHeight * lines.length;
+    let y = cell.y + cellH / 2 - totalHeight / 2;
+    lines.forEach(line => {
+      ctx.fillText(line, cell.x + cellSize / 2, y);
+      y += lineHeight;
+    });
+    
+    // Utility display at bottom
+    ctx.fillStyle = cell.color;
+    ctx.font = "bold 9px monospace";
+    ctx.fillText(`u=${fmt(cell.util, 1)}`, cell.x + cellSize / 2, cell.y + cellH - 6);
+  });
+  
+  // Current state indicator
+  if (currentStateIndex >= 0) {
+    const currentCell = matrixData[currentStateIndex];
+    ctx.strokeStyle = "#36d1dc";
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.8;
+    roundRect(ctx, currentCell.x - 4, currentCell.y - 4, cellSize + 8, cellH + 8, 6, false);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    
+    // Arrow pointing to current state
+    const arrowX = currentCell.x + cellSize / 2;
+    const arrowY = currentCell.y - 8;
+    ctx.fillStyle = "#36d1dc";
+    ctx.beginPath();
+    ctx.moveTo(arrowX, arrowY);
+    ctx.lineTo(arrowX - 4, arrowY + 4);
+    ctx.lineTo(arrowX + 4, arrowY + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function setRate(i, value) {
+  send({ type: "rate", user: i, rate: Number(value) });
+}
+
+function drawNetwork(s) {
+  const canvas = $("network");
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, rect.width * dpr);
+  canvas.height = Math.max(1, rect.height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = rect.width, H = rect.height;
+  
+  // Modern gradient background
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, "#0a0e16");
+  bgGrad.addColorStop(1, "#131822");
+  ctx.fillStyle = bgGrad;
+  roundRect(ctx, 0, 0, W, H, 8, true);
+
+  const routerX = W * .45, routerY = H * .55;
+  const gatewayX = W * .85, gatewayY = H * .55;
+  
+  const userPts = s.users.map((_, i) => {
+    const angle = (i / s.users.length) * Math.PI * 2 - Math.PI / 2;
+    const radius = Math.min(W, H) * 0.18;
+    return {
+      x: W * .15 + Math.cos(angle) * radius,
+      y: H * .5 + Math.sin(angle) * radius
+    };
+  });
+
+  // Draw connection lines with glow effect
+  s.users.forEach((u, i) => {
+    const p = userPts[i];
+    drawGlowLine(ctx, p.x, p.y, routerX, routerY, colors[i % colors.length], .18, 2.5);
+  });
+  drawGlowLine(ctx, routerX, routerY, gatewayX, gatewayY, "#36d1dc", .4, 12);
+
+  // Draw users as computer icons
+  s.users.forEach((u, i) => {
+    const p = userPts[i];
+    drawComputerIcon(ctx, p.x, p.y, 20, colors[i % colors.length], u.name);
+  });
+
+  // Draw router as network hub
+  drawRouterIcon(ctx, routerX, routerY, 35, "#5aa9ff", "Router");
+  
+  // Draw gateway as server
+  drawGatewayIcon(ctx, gatewayX, gatewayY, 35, "#3ddc97", "Gateway");
+
+  // Draw link utilization bars
+  s.links.forEach((l, i) => {
+    const y = H - 40 - i * 28;
+    const barWidth = W * .32;
+    const x = W * .48 - barWidth / 2;
+    
+    ctx.fillStyle = "#1a2332";
+    roundRect(ctx, x, y - 6, barWidth, 12, 6, true);
+    
+    const util = Math.min(1.6, l.utilization);
+    const barColorGrad = ctx.createLinearGradient(x, 0, x + barWidth * util, 0);
+    if (l.utilization < .72) {
+      barColorGrad.addColorStop(0, "#3ddc97");
+      barColorGrad.addColorStop(1, "#2db88a");
+    } else if (l.utilization < 1) {
+      barColorGrad.addColorStop(0, "#ffd166");
+      barColorGrad.addColorStop(1, "#f5a623");
+    } else {
+      barColorGrad.addColorStop(0, "#ff6b6b");
+      barColorGrad.addColorStop(1, "#e63946");
+    }
+    ctx.fillStyle = barColorGrad;
+    roundRect(ctx, x, y - 6, barWidth * Math.min(1, util), 12, 6, true);
+    
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "bold 10px ui-sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`${l.name}: ${fmt(l.load, 1)}/${fmt(l.capacity, 0)} • ${Math.round(l.utilization * 100)}%`, x + 8, y + 3);
+  });
+
+  // Draw animated packets with document icons
+  s.packets.forEach((packet, idx) => {
+    const user = userPts[packet.user] || userPts[0];
+    const mid = packet.progress < .5;
+    const local = mid ? packet.progress * 2 : (packet.progress - .5) * 2;
+    const a = mid ? user : { x: routerX, y: routerY };
+    const b = mid ? { x: routerX, y: routerY } : { x: gatewayX, y: gatewayY };
+    const x = a.x + (b.x - a.x) * local;
+    const y = a.y + (b.y - a.y) * local;
+    
+    drawPacketIcon(ctx, x, y, 8, colors[packet.user % colors.length], packet.progress);
+  });
+
+  // Draw stats overlay
+  drawNetworkStats(ctx, W, H, s);
+}
+
+function drawComputerIcon(ctx, x, y, size, color, label) {
+  // Monitor screen
+  ctx.fillStyle = "#0f172a";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  roundRect(ctx, x - size * 0.6, y - size * 0.5, size * 1.2, size * 0.9, 3, true);
+  ctx.stroke();
+  
+  // Screen content glow
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.15;
+  roundRect(ctx, x - size * 0.5, y - size * 0.4, size * 1, size * 0.7, 2, true);
+  ctx.globalAlpha = 1;
+  
+  // Stand
+  ctx.fillStyle = color;
+  ctx.fillRect(x - size * 0.15, y + size * 0.4, size * 0.3, size * 0.25);
+  ctx.beginPath();
+  ctx.moveTo(x - size * 0.4, y + size * 0.65);
+  ctx.lineTo(x + size * 0.4, y + size * 0.65);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  
+  // Label
+  ctx.fillStyle = color;
+  ctx.font = "bold 9px ui-sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(label, x, y + size * 1.1);
+}
+
+function drawRouterIcon(ctx, x, y, size, color, label) {
+  // Circular hub with antenna-like connections
+  ctx.fillStyle = "#0f2a4d";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  
+  // Inner circle with glow
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.3;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  
+  // Antenna-like connections (4 directions)
+  for (let i = 0; i < 4; i++) {
+    const angle = (Math.PI / 2) * i;
+    const startX = x + Math.cos(angle) * size * 0.7;
+    const startY = y + Math.sin(angle) * size * 0.7;
+    const endX = x + Math.cos(angle) * size * 1.2;
+    const endY = y + Math.sin(angle) * size * 1.2;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+  }
+  
+  // Label
+  ctx.fillStyle = color;
+  ctx.font = "bold 11px ui-sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(label, x, y + size * 1.3);
+}
+
+function drawGatewayIcon(ctx, x, y, size, color, label) {
+  // Server-like rectangle with multiple indicators
+  ctx.fillStyle = "#0a1f2e";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  roundRect(ctx, x - size * 0.5, y - size * 0.55, size, size * 1.1, 4, true);
+  ctx.stroke();
+  
+  // Glow effect
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.2;
+  roundRect(ctx, x - size * 0.5, y - size * 0.55, size, size * 1.1, 4, true);
+  ctx.globalAlpha = 1;
+  
+  // Server slots (3 indicator lines)
+  for (let i = 0; i < 3; i++) {
+    const slotY = y - size * 0.3 + i * size * 0.35;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.6;
+    roundRect(ctx, x - size * 0.35, slotY, size * 0.7, size * 0.15, 2, true);
+    ctx.globalAlpha = 1;
+  }
+  
+  // Label
+  ctx.fillStyle = color;
+  ctx.font = "bold 11px ui-sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(label, x, y + size * 1.3);
+}
+
+function drawPacketIcon(ctx, x, y, size, color, progress) {
+  // Document/paper icon representation
+  ctx.fillStyle = "#f0f0f0";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, x - size * 0.4, y - size * 0.6, size * 0.8, size * 1.2, 1, true);
+  ctx.stroke();
+  
+  // Document fold corner
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x + size * 0.4, y - size * 0.6);
+  ctx.lineTo(x + size * 0.35, y - size * 0.45);
+  ctx.lineTo(x + size * 0.4, y - size * 0.45);
+  ctx.closePath();
+  ctx.fill();
+  
+  // Document lines
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.7;
+  for (let i = 0; i < 3; i++) {
+    const lineY = y - size * 0.45 + i * size * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(x - size * 0.3, lineY);
+    ctx.lineTo(x + size * 0.2, lineY);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  
+  // Pulse effect based on progress
+  const pulseRadius = size * (0.8 + 0.3 * Math.sin(progress * Math.PI * 4));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.4;
+  ctx.beginPath();
+  ctx.arc(x, y, pulseRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawGlowLine(ctx, x1, y1, x2, y2, color, alpha, width) {
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = alpha * 0.3;
+  ctx.lineWidth = width * 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = width * 0.8;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawNetworkStats(ctx, W, H, s) {
+  // Top-right corner stats box
+  const statsX = W - 180;
+  const statsY = 15;
+  const statsW = 160;
+  const statsH = 100;
+  
+  ctx.fillStyle = "rgba(10, 15, 25, 0.85)";
+  ctx.strokeStyle = "#36d1dc";
+  ctx.lineWidth = 1;
+  roundRect(ctx, statsX, statsY, statsW, statsH, 6, true);
+  ctx.stroke();
+  
+  ctx.fillStyle = "#36d1dc";
+  ctx.font = "bold 11px ui-sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("NETWORK STATS", statsX + 10, statsY + 20);
+  
+  const stats = [
+    `Active Packets: ${s.packets.length}`,
+    `Avg Congestion: ${fmt(s.metrics.congestion_index, 0)}%`,
+    `Total Throughput: ${fmt(s.metrics.throughput, 0)}`,
+    `Jain Fairness: ${fmt(s.metrics.jain_fairness, 3)}`,
+  ];
+  
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "10px monospace";
+  stats.forEach((stat, i) => {
+    ctx.fillText(stat, statsX + 10, statsY + 38 + i * 15);
+  });
+}
+
+function drawHistory() {
+  const canvas = $("history");
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, rect.width * dpr);
+  canvas.height = Math.max(1, rect.height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = rect.width, H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#10161f";
+  roundRect(ctx, 0, 0, W, H, 8, true);
+  drawSeries(ctx, state.history.map(x => x.congestion), "#ff6b6b", W, H, 160, "Congestion");
+  drawSeries(ctx, state.history.map(x => x.throughput), "#3ddc97", W, H, Math.max(120, state.latest?.config.capacity * state.latest?.config.links || 180), "Throughput");
+  drawSeries(ctx, state.history.map(x => x.fairness), "#5aa9ff", W, H, 100, "Fairness");
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "11px ui-sans-serif";
+  ctx.fillText("red congestion · green throughput · blue Jain fairness", 12, 18);
+}
+
+function drawSeries(ctx, values, color, W, H, maxY) {
+  if (values.length < 2) return;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  values.forEach((v, i) => {
+    const x = 12 + i * ((W - 24) / 179);
+    const y = H - 14 - Math.max(0, Math.min(1, v / maxY)) * (H - 34);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+}
+
+function drawLine(ctx, x1, y1, x2, y2, color, alpha, width) {
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawNode(ctx, x, y, r, color, label) {
+  // Render as enhanced icon node
+  drawComputerIcon(ctx, x, y, r, color, label);
+}
+
+function roundRect(ctx, x, y, w, h, r, fill) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  if (fill) ctx.fill();
+}
+
+document.querySelectorAll("input, select").forEach(el => {
+  el.addEventListener("input", pushConfig);
+  el.addEventListener("change", pushConfig);
+});
+document.querySelectorAll("[data-action]").forEach(btn => {
+  btn.addEventListener("click", () => send({ type: "control", action: btn.dataset.action }));
+});
+window.addEventListener("resize", () => state.latest && render(state.latest));
+updateControlLabels();
+connect();
+</script>
+</body>
+</html>
